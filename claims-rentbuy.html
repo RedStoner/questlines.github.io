@@ -27,7 +27,7 @@
 
     <p>
       Rent and buy regions require <a href="claims-integrations.html#vaultunlocked">VaultUnlocked</a>.
-      Players browse them via <code>/claim rentbuy</code>, which opens a filtered
+      Players browse them via <code>/region rentbuy</code>, which opens a filtered
       list of available, owned, and locked plots. Both kinds are drawn the same way
       as <a href="claims-regions.html">admin regions</a> &mdash; the region edit form
       simply sets the type to Rent or Buy and adds a price (and, for rent, a duration).
@@ -40,6 +40,48 @@
       Buy regions are a one-time purchase. On confirmation the price is withdrawn
       from the player and they become the region owner for as long as the region
       exists. Buy regions have no expiry and no grace period.
+    </p>
+    </div>
+
+    <!-- Property market -->
+    <div data-section-body="Property market">
+    <h2 data-section="Property market">Property market</h2>
+    <p>
+      Buy regions can take part in a small property market. None of it changes a buy
+      region that does not use it.
+    </p>
+    <ul>
+      <li><strong>Purchase-limit groups.</strong> A buy region can belong to a group
+        (<code>buy_regions.buy_group</code>). <code>buy_group_limit.&lt;group&gt;=N</code> in
+        <code>questlinesclaims.conf</code> caps how many regions of that group one player
+        owns at once, and <code>questlinesclaims.buy.limit.&lt;group&gt;.N</code> nodes raise
+        it per rank. The cap is checked on every purchase, from the server and from
+        another player.</li>
+      <li><strong>Player listings.</strong> An owner can list their region for another
+        player to buy at an asking price (<code>/region sell</code>, the sale flag, or the
+        Rent/Buy browser). The buyer pays the owner directly and the region changes hands
+        with its members cleared. If the seller cannot be paid, the buyer is refunded and
+        nothing changes. The owner can change the price or take it off the market at any time.</li>
+      <li><strong>Selling back to the server.</strong> An owner can hand a region back to the
+        server for <code>sellback_percent</code> (0-100, default 75) of the region's own price,
+        whatever they paid for it; it then goes back on sale at that price.
+        Every region in a buy group can be sold back, at its group's
+        <code>sellback_percent.&lt;group&gt;</code> share when there is one. For an ungrouped region,
+        <code>buy_regions.allow_sellback = 0</code> turns sell-back off, so owners sell to players instead. The owner sells back
+        from the sale page (with a second click to confirm) or the Rent/Buy browser.</li>
+      <li><strong>Sale flags.</strong> A region with a flag spot
+        (<code>buy_regions.sale_flag</code>, <code>x,y,z</code>) shows a
+        <code>QuestLinesClaims_SaleFlag</code> there while it can be bought: unowned, or
+        listed by its owner. Clicking it opens the sale page (plot size, build height,
+        owner, price, the viewer's count against the group limit, and Buy with a confirm
+        step). The flag comes down when the region sells and goes back up when it is
+        listed or returned to the server; its height is re-fitted to the ground each time.
+        <code>/region saleflag here|placeall|removeall</code> manages them. Run
+        <code>placeall</code> once after importing regions.</li>
+    </ul>
+    <p>
+      The Rent/Buy browser sends any region in a group, without sell-back, or currently
+      listed to the sale page, so every purchase obeys the same limit and listing rules.
     </p>
     </div>
 

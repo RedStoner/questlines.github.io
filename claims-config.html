@@ -33,6 +33,27 @@
       <code>mods/QuestLinesClaims/questlinesclaims.conf</code>. Missing keys are
       written back with defaults on first load.
     </p>
+    <div class="callout note" id="editor">
+      <span class="callout-icon">&#8505;</span>
+      <div class="callout-body">
+        <div class="callout-title">You can edit all of this in-game</div>
+        <p>
+          <code>/claim config</code> opens every key below as an editor: category
+          tabs on the left, that category&rsquo;s settings on the right, writing
+          straight to <code>questlinesclaims.conf</code> with no Save button. Hover a
+          label for its hint, its <code>.conf</code> key, and when the change takes
+          effect &mdash; amber applies to newly created claims or needs a reload, red
+          needs a restart.
+        </p>
+        <p>
+          Lists and flag sets open their own sub-pages, per-world wilderness flags
+          included, and the world-border row hands off to the existing border editor.
+          Needs <code>questlinesclaims.admin.system.config</code>, a separate node
+          from <code>system.reload</code> because this page can rewrite the database
+          credentials and the wilderness flag set.
+        </p>
+      </div>
+    </div>
     <div class="table-wrapper">
       <table>
         <thead>
@@ -47,6 +68,11 @@
             <td><code>default_max_chunks</code></td>
             <td><code>5</code></td>
             <td>Base chunk budget for every player. Permissions and bonus grants add to this.</td>
+          </tr>
+          <tr>
+            <td><code>max_chunks_cap</code></td>
+            <td><code>0</code></td>
+            <td>Hard ceiling on any one player's chunk allowance, whatever it was built from &mdash; base, permission nodes, <code>/claim addchunks</code> or <code>/claim buychunk</code>. <code>0</code> removes the cap. Grants above it stay stored but do not count, so raising the cap later hands them back.</td>
           </tr>
           <tr>
             <td><code>chunk_cost_shards</code></td>
@@ -66,7 +92,12 @@
           <tr>
             <td><code>wilderness_flags</code></td>
             <td><em>all</em></td>
-            <td>Comma-separated flag names allowed in unclaimed land. Valid flags: <code>BUILD,BREAK,INTERACT,CONTAINER,DOOR,PVP,FRIENDLY_FIRE,ENTRY,PORTAL,SIT,EXPLOSIONS,SPAWN</code>.</td>
+            <td>Comma-separated flag names allowed in unclaimed land, for every world that has no per-world set of its own. Valid flags: <code>BUILD,BREAK,INTERACT,CONTAINER,DOOR,PVP,FRIENDLY_FIRE,ENTRY,PORTAL,SIT,EXPLOSIONS,SPAWN</code>.</td>
+          </tr>
+          <tr>
+            <td><code>wilderness_flags_world.&lt;world&gt;</code></td>
+            <td><em>unset</em></td>
+            <td>Per-world wilderness flags, replacing <code>wilderness_flags</code> in that world. Written whenever wilderness flags are saved in-game &mdash; both editors scope to the world you are standing in. An empty value denies everything; delete the line (or use <strong>Drop override</strong> in the editor) to follow the default again.</td>
           </tr>
           <tr>
             <td><code>claim_decay_time</code></td>
@@ -94,6 +125,21 @@
             <td>When <code>true</code>, the pro-rated remaining lease balance is refunded to the tenant on reset.</td>
           </tr>
           <tr>
+            <td><code>buy_group_limit.&lt;group&gt;</code></td>
+            <td><em>unset</em></td>
+            <td>How many buy regions of one purchase-limit group a player may own at once, bought from the server or from another player. <code>questlinesclaims.buy.limit.&lt;group&gt;.N</code> nodes add to it and stack. A group with no line is unlimited. A region's group is its <code>buy_group</code> column, set when regions are imported. See <a href="claims-rentbuy.html">Rent &amp; Buy Regions</a>.</td>
+          </tr>
+          <tr>
+            <td><code>sellback_percent</code></td>
+            <td><code>75</code></td>
+            <td>Percent (0-100) of a buy region's price that its owner gets back when they sell it back to the server. Applies to every region in a buy group, and to ungrouped regions whose own sell-back switch is on (<code>buy_regions.allow_sellback</code>).</td>
+          </tr>
+          <tr>
+            <td><code>sellback_percent.&lt;group&gt;</code></td>
+            <td><em>unset</em></td>
+            <td>Overrides the share for one purchase-limit group. <code>sellback_percent.spawntown=50</code> buys those lots back at half their price instead of the default. See <a href="claims-rentbuy.html">Rent &amp; Buy Regions</a>.</td>
+          </tr>
+          <tr>
             <td><code>groups</code></td>
             <td><em>empty</em></td>
             <td>Comma-separated list of server-wide permission-group IDs (e.g. <code>admin,moderator</code>). Each entry creates a <code>questlinesclaims.group.&lt;id&gt;</code> permission node and is auto-seeded as a <em>Permission Group</em> on every region and claim. See <a href="#permission-groups">Permission Groups</a> for details. Reserved IDs (<code>owner</code>, <code>trusted</code>, <code>untrusted</code>) are ignored.</td>
@@ -103,9 +149,67 @@
             <td><em>empty</em></td>
             <td>Comma-separated list of block IDs that bypass <em>all</em> block protections (break, place, use, damage) <strong>everywhere</strong> &mdash; admin regions, player claims, and wilderness alike. See <a href="#block-whitelist">Block Whitelist</a>.</td>
           </tr>
+          <tr>
+            <td><code>claim_map_mode</code></td>
+            <td><code>overlay</code></td>
+            <td>How the claim overlay is painted onto the world map. <code>overlay</code> (default) paints claim colours and region boundaries <em>on top of</em> whatever map another plugin (e.g. OrbisGuard) already installed; <code>replace</code> swaps in the Claims map provider with a vanilla-terrain base; <code>off</code> disables the overlay entirely. Added in 1.3.0. See <a href="#world-border">Per-World Border</a> below for the unrelated world-border keys.</td>
+          </tr>
+          <tr>
+            <td><code>default_max_claim_homes</code></td>
+            <td><code>3</code></td>
+            <td>Base <a href="claims-player.html#claim-homes">claim-home</a> allowance per player. <code>questlinesclaims.home.limit.N</code> nodes add on top. Overwriting an existing home by name does not consume a slot.</td>
+          </tr>
+          <tr>
+            <td><code>home_teleport_warmup_seconds</code></td>
+            <td><code>3</code></td>
+            <td>Seconds the player must stand still, and avoid damage, before a claim-home teleport fires. <code>0</code> teleports instantly. Ignored when Histatu Essentials handles the teleport &mdash; its own warmup applies instead.</td>
+          </tr>
+          <tr>
+            <td><code>home_teleport_cooldown_seconds</code></td>
+            <td><code>30</code></td>
+            <td>Cooldown between successful claim-home teleports. <code>0</code> disables it.</td>
+          </tr>
         </tbody>
       </table>
     </div>
+
+    <h3 id="world-border" data-section="Per-World Border">Per-World Border</h3>
+    <p>
+      A per-world boundary (added in 1.2.1) can be defined for any world, rendered on
+      both the claim map and the world map. Borders are keyed by world name with the
+      <code>world_border.&lt;world&gt;.*</code> prefix. Each world supports the following keys:
+    </p>
+    <p>
+      Any player found outside an enabled border is moved back inside it, however they got
+      there &mdash; walked, swam, teleported, respawned, logged in beyond it, or was left
+      outside when the radius shrank. Enabling or shrinking a border therefore pulls everyone
+      currently beyond it back in, so set the radius before switching the border on. The
+      general claim-protection bypass does <em>not</em> open the border: staff who need to work
+      outside it hold <code>questlinesclaims.admin.worldborder.bypass</code> (or the
+      <code>questlinesclaims.admin</code> umbrella).
+    </p>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>world_border.&lt;world&gt;.enabled</code></td><td><code>true</code> / <code>false</code>.</td></tr>
+          <tr><td><code>world_border.&lt;world&gt;.shape</code></td><td><code>SQUARE</code> or <code>CIRCULAR</code>.</td></tr>
+          <tr><td><code>world_border.&lt;world&gt;.radius</code></td><td>Half-extent (square) or radius (circular), in blocks.</td></tr>
+          <tr><td><code>world_border.&lt;world&gt;.center_x</code></td><td>Block X of the centre.</td></tr>
+          <tr><td><code>world_border.&lt;world&gt;.center_z</code></td><td>Block Z of the centre.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <pre><code>world_border.default.enabled=true
+world_border.default.shape=SQUARE
+world_border.default.radius=5000
+world_border.default.center_x=0
+world_border.default.center_z=0</code></pre>
 
     <h3 id="block-whitelist" data-section="Block Whitelist">Block Whitelist</h3>
     <p>
@@ -161,6 +265,50 @@
     </div>
     </div>
 
+    <!-- Web API -->
+    <div data-section-body="Web API">
+    <h2 data-section="Web API">Web API</h2>
+    <p>An optional, read-only JSON API for web maps and dashboards. It serves your rent and buy regions (owner, price, player listing, members, lease, and whether the owner has been online lately) plus the log of every change of hands. It is off by default and every key needs a <strong>server restart</strong>. The same settings are on the <strong>Web API</strong> page of <code>/claim config</code>.</p>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Key</th>
+            <th>Default</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>web_api_enabled</code></td><td><code>false</code></td><td>Turn the API on.</td></tr>
+          <tr><td><code>web_api_bind</code></td><td><code>127.0.0.1</code></td><td>Address to listen on. <code>127.0.0.1</code> keeps it on this machine (put a reverse proxy in front); <code>0.0.0.0</code> listens on every interface.</td></tr>
+          <tr><td><code>web_api_port</code></td><td><code>8743</code></td><td>TCP port. On a hosted server it must be one of the server&rsquo;s allocations. Hytale itself only uses UDP, so the game port&rsquo;s TCP side works too.</td></tr>
+          <tr><td><code>web_api_token</code></td><td><em>empty</em></td><td>Blank: anyone who can reach the port may read. Otherwise clients send <code>Authorization: Bearer &lt;token&gt;</code>.</td></tr>
+          <tr><td><code>web_api_cors_origins</code></td><td><em>empty</em></td><td>Browser origins allowed to call it directly: blank for none, <code>*</code> for any, or a comma list.</td></tr>
+          <tr><td><code>web_api_trusted_proxies</code></td><td><em>empty</em></td><td>IPs or CIDRs of reverse proxies whose <code>X-Forwarded-For</code> is believed, so each visitor gets their own rate limit.</td></tr>
+          <tr><td><code>web_api_rate_limit</code></td><td><code>240</code></td><td>Requests per minute per visitor. <code>0</code> turns it off.</td></tr>
+          <tr><td><code>web_api_region_types</code></td><td><code>buy,rent,guild_buy,guild_rent</code></td><td>Which regions are served; <code>admin</code> may be added.</td></tr>
+          <tr><td><code>web_api_show_owner_names</code></td><td><code>true</code></td><td>Serve owner, tenant and event names. Off serves only whether a region is taken.</td></tr>
+          <tr><td><code>web_api_show_members</code></td><td><code>true</code></td><td>Serve each region&rsquo;s member names (needs owner names on).</td></tr>
+          <tr><td><code>web_api_active_days</code></td><td><code>7</code></td><td>An owner seen within this many days is flagged <code>active</code>. Exact last-seen times are never served. <code>0</code> hides activity.</td></tr>
+          <tr><td><code>web_api_refresh_seconds</code></td><td><code>10</code></td><td>How often the served data is rebuilt from the live regions.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Routes (GET only):</p>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Route</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td><code>/api/v1/status</code></td><td>Plugin version, region count, newest event id.</td></tr>
+          <tr><td><code>/api/v1/regions</code></td><td>Every served region. Filter with <code>type</code>, <code>group</code>, <code>world</code> and <code>state</code> (comma lists allowed).</td></tr>
+          <tr><td><code>/api/v1/regions/{id or name}</code></td><td>One region plus its last 25 events.</td></tr>
+          <tr><td><code>/api/v1/events</code></td><td>The change-of-hands log, oldest first. <code>since=&lt;id&gt;</code> returns only newer events; also <code>limit</code> (max 500), <code>region</code>, <code>group</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A region&rsquo;s <code>state</code> is <code>for_sale</code>, <code>owned</code> or <code>listed</code> for buy regions and <code>available</code>, <code>rented</code> or <code>grace</code> for rent regions. <code>heldSince</code> is when the current owner or tenant got it; it is only known for changes made after the event log was added. Event kinds: <code>PURCHASED</code>, <code>RESOLD</code>, <code>LISTED</code>, <code>UNLISTED</code>, <code>SOLD_BACK</code>, <code>OWNER_ASSIGNED</code>, <code>OWNER_CLEARED</code>, <code>RENTED</code>, <code>RENEWED</code>, <code>LEASE_EXPIRED</code>, <code>TENANCY_ENDED</code>, <code>TENANT_ASSIGNED</code>.</p>
+    </div>
+
     <!-- Permissions -->
     <div data-section-body="Permissions">
     <h2 data-section="Permissions">Permissions</h2>
@@ -177,17 +325,37 @@
           <tr>
             <td><code>questlinesclaims.admin</code></td>
             <td>false</td>
-            <td>Full admin access: wand, admin UI, region CRUD, schematic saves, <code>/claim setowner</code>, <code>/claim addchunks</code>, <code>/claim reload</code>, manage any claim or region, and bypass <em>all</em> protection checks (including <code>ENTRY</code>).</td>
+            <td>Full admin access: wand, admin UI, region CRUD, schematic saves, <code>/claim setowner</code>, <code>/claim addchunks</code>, <code>/claim reload</code>, manage any claim or region, and bypass <em>all</em> protection checks (including <code>ENTRY</code>). Also the umbrella for the granular leaves below.</td>
+          </tr>
+          <tr>
+            <td><code>questlinesclaims.admin.system.config</code></td>
+            <td>false</td>
+            <td>Opens <a href="#editor"><code>/claim config</code></a>, the in-game <code>questlinesclaims.conf</code> editor. Deliberately <em>not</em> covered by <code>system.reload</code>: this page can rewrite the database credentials and the wilderness flag set. The umbrella <code>questlinesclaims.admin</code> grants it.</td>
+          </tr>
+          <tr>
+            <td><code>questlinesclaims.admin.chunkcap.bypass</code></td>
+            <td>false</td>
+            <td>Exempts its holder from <code>max_chunks_cap</code>, and is what lets <code>/claim addchunks</code> push another player past the cap &mdash; without it that grant is refused rather than handed out inert. Its own leaf rather than part of <code>manage.chunks</code>: handing out bonus chunks is routine staff work, overriding the server-wide ceiling is not. The umbrella <code>questlinesclaims.admin</code> grants it.</td>
           </tr>
           <tr>
             <td><code>questlinesclaims.claim.use</code></td>
             <td>true</td>
-            <td>Required to open <code>/claim map</code> and <code>/claim rentbuy</code>.</td>
+            <td>Required to open <code>/claim map</code> and <code>/region rentbuy</code>.</td>
           </tr>
           <tr>
             <td><code>questlinesclaims.claim.chunks.&lt;N&gt;</code></td>
             <td>false</td>
-            <td>Adds <em>N</em> chunks to the player&rsquo;s claim budget. Multiple matching permissions stack (N ranges 1&ndash;500). Use a permission manager to grant e.g. <code>questlinesclaims.claim.chunks.50</code> for a +50 tier.</td>
+            <td>Adds <em>N</em> chunks to the player&rsquo;s claim budget. Multiple matching permissions stack (N ranges 1&ndash;500). Use a permission manager to grant e.g. <code>questlinesclaims.claim.chunks.50</code> for a +50 tier. The bonus-chunk (<code>chunks.N</code>) and rent-limit (<code>rent.limit.N</code>) nodes are also read from <strong>LuckPerms</strong> when it is installed (1.2.4) &mdash; both Hytale&rsquo;s native groups and LuckPerms user/inherited-group nodes are consulted, and per-rank grants stack additively.</td>
+          </tr>
+          <tr>
+            <td><code>questlinesclaims.home.use</code></td>
+            <td>true</td>
+            <td>Required for <code>/claim sethome</code>, <code>/claim home</code>, <code>/claim homes</code> and <code>/claim delhome</code>.</td>
+          </tr>
+          <tr>
+            <td><code>questlinesclaims.home.limit.&lt;N&gt;</code></td>
+            <td>false</td>
+            <td>Adds <em>N</em> <a href="claims-player.html#claim-homes">claim homes</a> on top of <code>default_max_claim_homes</code>. Additive rather than a maximum: multiple matching nodes stack (N ranges 1&ndash;100), and like the chunk and rent nodes they are read from <strong>LuckPerms</strong> directly so grants on stacked ranks accumulate instead of collapsing to one. Entirely independent of Essentials&rsquo; <code>eliteessentials.limit.homes.N</code>.</td>
           </tr>
           <tr>
             <td><code>questlinesclaims.group.&lt;id&gt;</code></td>
